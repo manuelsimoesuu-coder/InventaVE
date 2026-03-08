@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>InventaVE | Inventario y Punto de Venta</title>
+    <meta
+      name="description"
+      content="InventaVE es la herramienta definitiva de inventario y punto de venta. Fluidez absoluta, control total y recibos por WhatsApp para tu negocio."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "sans-serif"],
+            },
+            colors: {
+              background: "#000000",
+              surface: "#121212",
+              neon: "#2196F3",
+            },
+            boxShadow: {
+              "neon-soft": "0 0 25px rgba(33, 150, 243, 0.35)",
+            },
+            backgroundImage: {
+              "radial-grid":
+                "radial-gradient(circle at top, rgba(33,150,243,0.22), transparent 55%), radial-gradient(circle at bottom, rgba(33,150,243,0.16), transparent 55%)",
+            },
+          },
+        },
+      };
+    </script>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+      body {
+        background-color: #000000;
+        color: #f9fafb;
+        font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      /* Mockup de smartphone minimalista */
+      .phone-frame {
+        border-radius: 2.75rem;
+        border: 1px solid rgba(249, 250, 251, 0.1);
+        box-shadow:
+          0 0 0 1px rgba(15, 23, 42, 0.6),
+          0 25px 80px rgba(0, 0, 0, 0.95);
+        background: radial-gradient(circle at top, #111827, #020617);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .phone-notch {
+        position: absolute;
+        top: 0.8rem;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 38%;
+        height: 0.5rem;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.98);
+      }
+
+      .glass-border {
+        position: relative;
+        overflow: hidden;
+      }
+
+      .glass-border::before {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        background: conic-gradient(
+          from 220deg,
+          rgba(33, 150, 243, 0.5),
+          transparent,
+          rgba(33, 150, 243, 0.5),
+          transparent,
+          rgba(33, 150, 243, 0.9)
+        );
+        opacity: 0.7;
+        filter: blur(16px);
+        z-index: -1;
+        transition: opacity 0.35s ease, transform 0.35s ease;
+      }
+
+      .glass-border:hover::before {
+        opacity: 1;
+        transform: translate3d(0, -2px, 0);
+      }
+    </style>
+  </head>
+  <body class="bg-background text-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useEffect, useState } = React;
+
+      const Section = ({ id, className = "", children }) => (
+        <section id={id} className={"scroll-mt-24 " + className}>
+          {children}
+        </section>
+      );
+
+      const Badge = ({ children }) => (
+        <span className="inline-flex items-center rounded-full border border-slate-800 bg-slate-950/70 px-3 py-1 text-xs font-medium uppercase tracking-[0.18em] text-slate-300/80 shadow-[0_0_0_1px_rgba(15,23,42,0.6)]">
+          <span className="mr-1.5 h-1.5 w-1.5 rounded-full bg-neon shadow-[0_0_12px_rgba(33,150,243,0.9)]" />
+          {children}
+        </span>
+      );
+
+      const PrimaryButton = ({ onClick, children }) => (
+        <button
+          type="button"
+          onClick={onClick}
+          className="group inline-flex items-center justify-center rounded-full bg-neon px-7 py-3 text-sm font-semibold text-slate-900 shadow-neon-soft transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_35px_rgba(33,150,243,0.8)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon/80 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          <span>{children}</span>
+          <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/10 text-xs font-semibold text-slate-900/80 transition-transform duration-300 group-hover:translate-x-0.5">
+            ↓
+          </span>
+        </button>
+      );
+
+      const SecondaryButton = ({ href, children }) => (
+        <a
+          href={href}
+          className="inline-flex items-center justify-center rounded-full border border-slate-700/80 bg-slate-950/40 px-6 py-3 text-sm font-medium text-slate-100/90 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:border-neon/80 hover:bg-slate-900/80 hover:text-neon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon/80 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          <span>{children}</span>
+        </a>
+      );
+
+      const DownloadDialog = ({ open, onClose }) => {
+        if (!open) return null;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 backdrop-blur-sm">
+            <div className="relative w-full max-w-md rounded-2xl border border-slate-800 bg-slate-950/95 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.95)]">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar"
+                className="absolute right-3 top-3 rounded-full bg-slate-900/80 px-2 py-1 text-xs text-slate-400 hover:text-neon"
+              >
+                ✕
+              </button>
+
+              <h2 className="text-lg font-semibold text-slate-50">
+                Elige tu plataforma para descargar InventaVE
+              </h2>
+              <p className="mt-2 text-xs text-slate-300/85">
+                Selecciona dónde quieres instalar la aplicación.
+              </p>
+
+              <div className="mt-5 space-y-3">
+                <a
+                  href="https://www.dropbox.com/scl/fi/etchwkpik9i7lvvafimyv/app-debug.apk?rlkey=unhnj4d07dh4mth9idtseul1e&st=xd4vkcym&dl=1"
+                  download
+                  className="group flex items-center justify-between rounded-xl border border-neon/70 bg-gradient-to-r from-neon/20 via-slate-950 to-slate-950 px-4 py-3 text-left shadow-neon-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-neon hover:bg-neon/10"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-slate-950/90 text-neon shadow-[0_0_16px_rgba(33,150,243,0.8)]">
+                      <span className="text-xs font-bold">Android</span>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-50">Descargar para Android</p>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        Archivo .APK compatible con la mayoría de teléfonos Android.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="ml-3 text-[11px] font-medium text-neon group-hover:translate-x-0.5 transition-transform duration-300">
+                    Descargar ahora
+                  </span>
+                </a>
+
+                <button
+                  type="button"
+                  className="group flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-950/80 px-4 py-3 text-left shadow-[0_18px_40px_rgba(0,0,0,0.85)] transition-all duration-300 hover:-translate-y-0.5 hover:border-neon/70 hover:bg-slate-950 cursor-not-allowed opacity-80"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-slate-900/90 text-slate-100 shadow-[0_0_14px_rgba(15,23,42,0.8)]">
+                      <span className="text-[10px] font-semibold">Windows</span>
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-slate-50">
+                        Descargar para Windows
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        Instalador para equipos con Windows. Ideal para cajas.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="ml-3 text-[11px] font-medium text-slate-400 transition-all duration-300">
+                    Próximamente
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      const Hero = ({ onDownloadClick }) => (
+        <Section id="inicio" className="relative overflow-hidden pb-20 pt-16 sm:pt-20 md:pt-24">
+          <div className="pointer-events-none absolute inset-0 opacity-55 mix-blend-screen">
+            <div className="h-full w-full bg-radial-grid" />
+          </div>
+
+          <div className="absolute inset-x-0 top-0 -z-10 h-64 bg-gradient-to-b from-neon/15 via-transparent to-transparent blur-3xl" />
+
+          <div className="relative mx-auto flex max-w-6xl flex-col items-center gap-14 px-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+            <div className="max-w-xl text-center lg:text-left">
+              <Badge>Inventario & Punto de Venta Premium</Badge>
+
+              <h1 className="mt-6 text-4xl font-semibold tracking-tight text-slate-50 sm:text-5xl sm:leading-tight md:text-6xl">
+                Lleva tu negocio
+                <span className="block bg-gradient-to-r from-slate-50 via-neon to-slate-200 bg-clip-text text-transparent">
+                  al siguiente nivel
+                </span>
+                con InventaVE
+              </h1>
+
+              <p className="mt-5 max-w-lg text-sm leading-relaxed text-slate-300/85 sm:text-base">
+                La herramienta definitiva de Inventario y Ventas para negocios modernos. Fluidez absoluta,
+                control total de tu stock y emisión de recibos profesionales por WhatsApp en segundos.
+              </p>
+
+              <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center lg:justify-start">
+                <PrimaryButton onClick={onDownloadClick}>Descargar Ahora</PrimaryButton>
+                <SecondaryButton href="#funciones">Ver Funciones</SecondaryButton>
+              </div>
+
+              <div className="mt-6 flex items-center justify-center gap-6 text-xs text-slate-400/80 sm:justify-start">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)]" />
+                  Operativo 100% offline
+                </div>
+                <div className="hidden items-center gap-2 sm:flex">
+                  <span className="inline-flex h-1.5 w-1.5 rounded-full bg-neon shadow-[0_0_10px_rgba(33,150,243,0.9)]" />
+                  Pago único, sin suscripciones
+                </div>
+              </div>
+            </div>
+
+            <div className="relative mt-4 w-full max-w-sm lg:mt-0">
+              <div className="pointer-events-none absolute -left-10 -top-10 h-48 w-48 rounded-full bg-neon/10 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-16 -right-16 h-56 w-56 rounded-full bg-neon/10 blur-3xl" />
+
+              <div className="glass-border rounded-[2.8rem] p-[1px]">
+                <div className="phone-frame mx-auto h-[520px] w-[260px] sm:h-[560px] sm:w-[280px]">
+                  <div className="phone-notch" />
+                  <div className="relative flex h-full flex-col px-4 pt-6 pb-5">
+                    <div className="flex items-center justify-between text-[10px] text-slate-300/70">
+                      <span className="font-semibold tracking-wide">InventaVE</span>
+                      <span>09:41</span>
+                    </div>
+
+                    <div className="mt-5 rounded-2xl bg-slate-900/70 p-3 shadow-inner shadow-slate-900/80">
+                      <p className="text-[11px] font-medium text-slate-200">
+                        Hoy <span className="text-emerald-400">+$125</span> en ventas
+                      </p>
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        37 productos vendidos · 4 clientes fiados
+                      </p>
+                      <div className="mt-3 h-16 rounded-xl bg-gradient-to-tr from-neon/15 via-sky-500/30 to-emerald-400/10 p-[1px]">
+                        <div className="flex h-full items-end justify-between rounded-[0.9rem] bg-slate-950/80 px-2 pb-2">
+                          {[40, 60, 35, 75, 55, 90, 65].map((h, i) => (
+                            <div key={i} className="flex flex-1 flex-col items-center">
+                              <div
+                                className="w-[6px] rounded-full bg-gradient-to-t from-neon to-sky-300 shadow-[0_0_14px_rgba(33,150,243,0.9)]"
+                                style={{ height: `${h}%` }}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2">
+                        <p className="text-[10px] text-slate-400">Stock crítico</p>
+                        <p className="mt-1 font-semibold text-slate-100">7 productos</p>
+                        <p className="mt-1 text-[10px] text-amber-300">
+                          Reponer en las próximas 24h
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-2">
+                        <p className="text-[10px] text-slate-400">Modo</p>
+                        <p className="mt-1 font-semibold text-emerald-400">Offline activo</p>
+                        <p className="mt-1 text-[10px] text-slate-400">Tus datos en tu teléfono</p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 rounded-2xl border border-slate-800/80 bg-slate-950/80 p-2.5 text-[11px]">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-[10px] text-slate-400">Último recibo</p>
+                          <p className="mt-0.5 font-semibold text-slate-100">
+                            Venta #342 · $18.50
+                          </p>
+                        </div>
+                        <button className="inline-flex items-center rounded-full bg-neon/90 px-3 py-1 text-[10px] font-semibold text-slate-900 shadow-[0_0_12px_rgba(33,150,243,0.9)]">
+                          Enviar por WhatsApp
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex justify-between text-[10px] text-slate-400/80">
+                      <span>POS · Inventario · Reportes</span>
+                      <span className="rounded-full bg-slate-900/80 px-2 py-0.5 text-[9px] text-neon">
+                        InventaVE
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Section>
+      );
+
+      const features = [
+        {
+          title: "Punto de Venta (POS)",
+          description:
+            "Realiza cobros rápidos, registra clientes fiados y controla cada venta desde una interfaz diseñada para velocidad.",
+          badge: "Ventas en segundos",
+        },
+        {
+          title: "Alertas de Stock Crítico",
+          description:
+            "No te quedes sin mercancía. InventaVE te avisa automáticamente qué productos están por agotarse.",
+          badge: "Stock siempre bajo control",
+        },
+        {
+          title: "Recibos por WhatsApp",
+          description:
+            "Envía comprobantes profesionales a tus clientes con un solo toque, directamente por WhatsApp.",
+          badge: "Comunicación instantánea",
+        },
+        {
+          title: "Reportes Inteligentes",
+          description:
+            "Visualiza tus ganancias diarias con gráficas claras para entender la salud real de tu negocio.",
+          badge: "Métricas accionables",
+        },
+      ];
+
+      const Features = () => (
+        <Section id="funciones" className="relative border-t border-slate-900/80 bg-slate-950/40 py-16 sm:py-20">
+          <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-neon/8 via-transparent to-transparent blur-3xl" />
+
+          <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
+              <div>
+                <Badge>Funciones clave</Badge>
+                <h2 className="mt-4 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
+                  Todo lo que tu inventario necesita.
+                </h2>
+                <p className="mt-3 max-w-xl text-sm text-slate-300/85 sm:text-base">
+                  Un sistema de inventario y punto de venta diseñado para negocios que valoran la
+                  simplicidad, el control y la velocidad de atención al cliente.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {features.map((feature, index) => (
+                <article
+                  key={feature.title}
+                  className="group relative overflow-hidden rounded-2xl border border-slate-800/80 bg-slate-950/60 p-5 shadow-[0_18px_40px_rgba(0,0,0,0.85)] transition-all duration-300 hover:-translate-y-1 hover:border-neon/80 hover:shadow-neon-soft"
+                >
+                  <div className="absolute inset-px opacity-0 bg-[radial-gradient(circle_at_top,_rgba(33,150,243,0.18),_transparent_60%)] transition-opacity duration-300 group-hover:opacity-100" />
+                  <div className="relative flex h-full flex-col">
+                    <span className="inline-flex w-fit items-center rounded-full bg-slate-900/90 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.16em] text-slate-300/80">
+                      {feature.badge}
+                    </span>
+                    <h3 className="mt-4 text-base font-semibold text-slate-50">
+                      {feature.title}
+                    </h3>
+                    <p className="mt-3 text-xs leading-relaxed text-slate-300/90">
+                      {feature.description}
+                    </p>
+                    <div className="mt-4 flex items-center justify-between text-[11px] text-slate-400/80">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="h-1 w-4 rounded-full bg-gradient-to-r from-neon to-sky-400 shadow-[0_0_12px_rgba(33,150,243,0.8)]" />
+                        Optimizado móvil
+                      </span>
+                      <span className="text-slate-500/80">#{index + 1}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </Section>
+      );
+
+      const Pricing = () => (
+        <Section
+          id="licencia"
+          className="relative border-t border-slate-900/80 bg-gradient-to-b from-slate-950/70 via-black to-black py-16 sm:py-20"
+        >
+          <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-neon/12 via-transparent to-transparent blur-3xl" />
+          <div className="relative mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
+              <Badge>Licencia clara y sin trucos</Badge>
+              <h2 className="mt-4 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
+                Pago único. Acceso de por vida.
+              </h2>
+              <p className="mt-3 text-sm text-slate-300/85 sm:text-base">
+                Olvídate de pagos mensuales o comisiones por venta. Con InventaVE pagas una sola vez y el
+                sistema es tuyo para siempre, incluso sin conexión a internet.
+              </p>
+            </div>
+
+            <div className="mt-8 flex flex-col gap-6 lg:flex-row lg:items-center">
+              <div className="flex-1 rounded-2xl border border-slate-800/80 bg-slate-950/70 p-6 shadow-[0_20px_40px_rgba(0,0,0,0.9)]">
+                <div className="flex items-end gap-2 text-slate-50">
+                  <span className="text-4xl font-semibold tracking-tight">$8.50</span>
+                  <span className="pb-1 text-xs font-medium uppercase tracking-[0.18em] text-slate-400">
+                    Pago único
+                  </span>
+                </div>
+                <p className="mt-3 text-sm text-slate-300/85">
+                  Incluye todas las funciones actuales de InventaVE y futuras mejoras de estabilidad.
+                </p>
+
+                <ul className="mt-5 space-y-2 text-xs text-slate-300/90">
+                  <li className="flex items-start gap-2">
+                    <span className="mt-[2px] h-4 w-4 rounded-full bg-emerald-500/10 text-[11px] text-emerald-400 flex items-center justify-center">
+                      ✓
+                    </span>
+                    <span>Acceso de por vida al sistema de inventario y punto de venta.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="mt-[2px] h-4 w-4 rounded-full bg-neon/10 text-[11px] text-neon flex items-center justify-center">
+                      ✓
+                    </span>
+                    <span>Modo offline: tus datos permanecen seguros en tu teléfono.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="mt-[2px] h-4 w-4 rounded-full bg-slate-700/60 text-[11px] text-slate-200 flex items-center justify-center">
+                      ✓
+                    </span>
+                    <span>Sin cuotas mensuales ni costos ocultos.</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="flex-1 space-y-3 rounded-2xl border border-slate-800/80 bg-slate-950/60 p-6">
+                <h3 className="text-sm font-semibold text-slate-50">
+                  Modo offline, pensado para negocios reales.
+                </h3>
+                <p className="text-xs text-slate-300/90">
+                  InventaVE guarda tu información directamente en tu dispositivo Android. Sigue vendiendo,
+                  registrando productos y generando reportes aunque se vaya el internet.
+                </p>
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs text-slate-300/90">
+                  <div className="rounded-xl border border-slate-800/80 bg-slate-950/80 p-3">
+                    <p className="font-medium text-slate-50">Tus datos, bajo tu control</p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Sin depender de servidores externos para operar día a día.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-800/80 bg-slate-950/80 p-3">
+                    <p className="font-medium text-slate-50">Ideal para comercios físicos</p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Perfecto para tiendas, minimercados, abastos y negocios locales.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Section>
+      );
+
+      const Download = () => (
+        <Section
+          id="descarga"
+          className="relative border-t border-slate-900/80 bg-slate-950/80 py-16 sm:py-20"
+        >
+          <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-neon/15 via-transparent to-transparent blur-3xl" />
+          <div className="relative mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
+              <Badge>Descarga para Android y Windows</Badge>
+              <h2 className="mt-4 text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
+                Instala InventaVE en tu dispositivo favorito.
+              </h2>
+              <p className="mt-3 text-sm text-slate-300/85 sm:text-base">
+                Elige si quieres instalarlo en tu teléfono Android o en tu computadora con Windows
+                (ideal para cajas y puntos de venta fijos). La versión de Windows está diseñada para
+                funcionar completamente sin conexión a internet.
+              </p>
+            </div>
+
+            <div className="mt-8 grid gap-4 sm:grid-cols-2">
+              <a
+                href="https://www.dropbox.com/scl/fi/etchwkpik9i7lvvafimyv/app-debug.apk?rlkey=unhnj4d07dh4mth9idtseul1e&st=xd4vkcym&dl=1"
+                download
+                className="group flex items-center justify-between rounded-2xl border border-neon/70 bg-gradient-to-r from-neon/20 via-slate-950 to-slate-950 px-5 py-4 text-left shadow-neon-soft transition-all duration-300 hover:-translate-y-1 hover:border-neon hover:bg-neon/10"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-950/90 text-neon shadow-[0_0_18px_rgba(33,150,243,0.8)]">
+                    <span className="text-xs font-bold">Android</span>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-slate-300/90">Descarga disponible</p>
+                    <p className="text-sm font-semibold text-slate-50">
+                      Descargar InventaVE (.APK)
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Compatible con la mayoría de teléfonos Android.
+                    </p>
+                  </div>
+                </div>
+                <span className="ml-4 text-xs font-medium text-neon group-hover:translate-x-0.5 transition-transform duration-300">
+                  Descargar ahora
+                </span>
+              </a>
+
+              <button
+                type="button"
+                className="group flex w-full items-center justify-between rounded-2xl border border-slate-800 bg-slate-950/80 px-5 py-4 text-left shadow-[0_18px_40px_rgba(0,0,0,0.85)] transition-all duration-300 hover:-translate-y-1 hover:border-neon/70 hover:bg-slate-950 cursor-not-allowed opacity-80"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900/90 text-slate-100 shadow-[0_0_14px_rgba(15,23,42,0.8)]">
+                    <span className="text-[10px] font-semibold">Windows</span>
+                  </div>
+                  <div>
+                    <p className="text-xs font-medium text-slate-300/90">Instalador para PC</p>
+                    <p className="text-sm font-semibold text-slate-50">
+                      Windows 7 / 8 / 10 / 11
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Ideal para equipos de caja y puntos de venta fijos.
+                    </p>
+                  </div>
+                </div>
+                <span className="ml-4 text-xs font-medium text-slate-400 transition-all duration-300">
+                  Próximamente
+                </span>
+              </button>
+            </div>
+
+            <p className="mt-4 text-[11px] text-slate-400">
+              Al descargar e instalar InventaVE aceptas nuestros términos legales y política de
+              privacidad.
+            </p>
+          </div>
+        </Section>
+      );
+
+      const Footer = () => (
+        <footer className="border-t border-slate-900/80 bg-black/95 py-8">
+          <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 text-xs text-slate-400 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+            <div>
+              <p className="font-medium text-slate-200">InventaVE</p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                © {new Date().getFullYear()} InventaVE. Todos los derechos reservados.
+              </p>
+            </div>
+            <nav className="flex flex-wrap gap-4 text-[11px] font-medium text-slate-300/85">
+              <a href="#privacidad" className="hover:text-neon transition-colors duration-200">
+                Política de Privacidad
+              </a>
+              <a href="#soporte" className="hover:text-neon transition-colors duration-200">
+                Soporte por WhatsApp
+              </a>
+              <a href="#terminos" className="hover:text-neon transition-colors duration-200">
+                Términos Legales
+              </a>
+            </nav>
+          </div>
+        </footer>
+      );
+
+      const LegalSections = () => (
+        <div className="border-t border-slate-900/80 bg-black py-10">
+          <div className="mx-auto max-w-5xl px-4 text-[11px] leading-relaxed text-slate-400 sm:px-6 lg:px-8">
+            <div id="privacidad" className="scroll-mt-24">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
+                Política de Privacidad (resumen)
+              </h3>
+              <p className="mt-2">
+                InventaVE almacena los datos de tu negocio directamente en tu dispositivo. No vende ni
+                comparte tu información con terceros. Para texto legal completo, personaliza esta sección
+                según las leyes de tu país.
+              </p>
+            </div>
+            <div id="soporte" className="mt-6 scroll-mt-24">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
+                Soporte por WhatsApp
+              </h3>
+              <p className="mt-2">
+                ¿Necesitas ayuda con la instalación o el uso de InventaVE? Crea aquí un enlace directo a tu
+                número de WhatsApp para soporte personalizado.
+              </p>
+            </div>
+            <div id="terminos" className="mt-6 scroll-mt-24">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
+                Términos Legales (resumen)
+              </h3>
+              <p className="mt-2">
+                InventaVE se ofrece tal cual, sin garantías de rendimiento específico. Personaliza este texto
+                con las condiciones oficiales de tu negocio antes de publicar.
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+
+      const Navbar = () => (
+        <header className="sticky top-0 z-40 border-b border-slate-900/80 bg-black/70 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-2">
+              <div className="flex h-7 w-7 items-center justify-center rounded-2xl bg-gradient-to-br from-neon to-sky-500 text-slate-900 shadow-[0_0_18px_rgba(33,150,243,0.85)]">
+                <span className="text-xs font-extrabold">VE</span>
+              </div>
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold tracking-tight text-slate-50">
+                  InventaVE
+                </span>
+                <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-slate-500">
+                  Inventario & POS
+                </span>
+              </div>
+            </div>
+            <nav className="hidden items-center gap-6 text-xs font-medium text-slate-300/90 sm:flex">
+              <a href="#inicio" className="hover:text-neon transition-colors duration-200">
+                Inicio
+              </a>
+              <a href="#funciones" className="hover:text-neon transition-colors duration-200">
+                Funciones
+              </a>
+              <a href="#licencia" className="hover:text-neon transition-colors duration-200">
+                Licencia
+              </a>
+              <a href="#descarga" className="hover:text-neon transition-colors duration-200">
+                Descarga
+              </a>
+            </nav>
+            <div className="hidden sm:block">
+              <a
+                href="#descarga"
+                className="inline-flex items-center rounded-full border border-neon/70 bg-black px-3.5 py-1.5 text-[11px] font-semibold text-neon shadow-[0_0_18px_rgba(33,150,243,0.55)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-neon hover:text-slate-900"
+              >
+                Descargar APK
+              </a>
+            </div>
+          </div>
+        </header>
+      );
+
+      const App = () => {
+        const [dialogOpen, setDialogOpen] = useState(false);
+
+        useEffect(() => {
+          document.documentElement.classList.add("dark");
+        }, []);
+
+        return (
+          <div className="min-h-screen bg-background text-slate-50">
+            <Navbar />
+            <main>
+              <Hero onDownloadClick={() => setDialogOpen(true)} />
+              <Features />
+              <Pricing />
+              <Download />
+              <LegalSections />
+            </main>
+            <Footer />
+            <DownloadDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+          </div>
+        );
+      };
+
+      const rootElement = document.getElementById("root");
+      const root = ReactDOM.createRoot(rootElement);
+      root.render(<App />);
+    </script>
+  </body>
+</html>
